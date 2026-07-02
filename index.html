@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farkle Probability &amp; Strategy Lab</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#181b22; --panel2:#1f232c; --ink:#e8eaed; --mut:#9aa3b2;
+    --acc:#5b9dff; --good:#3ecf8e; --bad:#ff6b6b; --warn:#ffcf5b; --line:#2a2f3a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);padding:24px}
+  h1{font-size:24px;margin:0 0 4px}
+  h2{font-size:17px;margin:0 0 12px;color:var(--acc)}
+  .sub{color:var(--mut);margin:0 0 24px;max-width:820px}
+  .wrap{max-width:1080px;margin:0 auto}
+  .grid{display:grid;gap:20px;grid-template-columns:1fr 1fr}
+  @media(max-width:840px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+  label{display:block;font-size:13px;color:var(--mut);margin:14px 0 4px}
+  input[type=number],select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+       border-radius:8px;padding:9px 10px;font-size:15px}
+  input[type=range]{width:100%}
+  .row{display:flex;gap:14px}.row>*{flex:1}
+  .big{font-size:34px;font-weight:700;line-height:1.1}
+  .verdict{font-size:30px;font-weight:800;letter-spacing:.5px;margin:8px 0}
+  .roll{color:var(--good)} .bank{color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  .pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:999px;
+        padding:2px 10px;font-size:12px;color:var(--mut);margin:0 4px 4px 0}
+  button{background:var(--acc);color:#06101f;border:0;border-radius:9px;padding:11px 16px;font-size:15px;
+         font-weight:700;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  button.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  .toggles{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
+  .toggles label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:14px}
+  .toggles input{width:auto}
+  .stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+  .stat span:first-child{color:var(--mut)}
+  .stat span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+  .hist{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:10px}
+  .bar{flex:1;background:var(--acc);border-radius:3px 3px 0 0;min-height:1px;opacity:.85}
+  .bar.b{background:var(--good)}
+  .hlbl{display:flex;justify-content:space-between;color:var(--mut);font-size:11px;margin-top:4px}
+  .note{color:var(--mut);font-size:12.5px;margin-top:10px;line-height:1.5}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .cmp .panel{background:var(--panel2)}
+  .tag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+  .ta{color:var(--acc)} .tb{color:var(--good)}
+  code{background:var(--panel2);padding:1px 5px;border-radius:5px;font-size:13px}
+  details{margin-top:14px}summary{cursor:pointer;color:var(--acc)}
+  .winner{font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎲 Farkle Probability &amp; Strategy Lab</h1>
+  <p class="sub">Exact farkle odds (computed by enumerating every possible roll) plus a Monte&nbsp;Carlo
+     simulator for trying out banking strategies. Everything updates live when you change the scoring rules.
+     All math runs in your browser — nothing is sent anywhere.
+     &nbsp;<a href="play.html" style="color:var(--acc)">▶ Play mode — roll dice, choose your keep, see the odds live →</a></p>
+
+  <!-- RULES -->
+  <div class="panel" style="margin-bottom:20px">
+    <h2>Scoring rules</h2>
+    <div class="toggles" id="rules">
+      <label><input type="checkbox" id="r_straight" checked> Straight 1–6 = <input type="number" id="v_straight" value="1500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+      <label><input type="checkbox" id="r_pairs" checked> Three pairs = <input type="number" id="v_pairs" value="1500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+      <label><input type="checkbox" id="r_twotrip" checked> Two triplets = <input type="number" id="v_twotrip" value="2500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+      <label><input type="checkbox" id="r_fourpair" checked> 4 of a kind + a pair = <input type="number" id="v_fourpair" value="1500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+    </div>
+    <div class="toggles" style="margin-top:10px">
+      <span class="pill">Single 1 = 100</span>
+      <span class="pill">Single 5 = 50</span>
+      <span class="pill">Three 1s = 300</span>
+      <span class="pill">Three N = N×100</span>
+      <span class="pill">4 of a kind = 1000</span>
+      <span class="pill">5 of a kind = 2000</span>
+      <span class="pill">6 of a kind = 3000</span>
+    </div>
+    <p class="note">These are the most common tabletop rules. Toggle the special combos to match your house
+       rules — turning them off raises the 6-dice farkle chance, which is exactly the kind of thing this tool
+       lets you see.</p>
+  </div>
+
+  <div class="grid">
+    <!-- ADVISOR -->
+    <div class="panel">
+      <h2>Roll-or-bank advisor</h2>
+      <div class="row">
+        <div>
+          <label>Dice in your hand</label>
+          <select id="a_dice">
+            <option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option selected>6</option>
+          </select>
+        </div>
+        <div>
+          <label>Points banked this turn</label>
+          <input type="number" id="a_pts" value="300" min="0" step="50">
+        </div>
+      </div>
+      <div class="verdict" id="a_verdict">—</div>
+      <div class="stat"><span>Farkle chance on this roll</span><span id="a_f">—</span></div>
+      <div class="stat"><span>Avg points from one roll</span><span id="a_g">—</span></div>
+      <div class="stat"><span>Break-even bank point</span><span id="a_be">—</span></div>
+      <div class="stat"><span>EV of rolling vs. banking</span><span id="a_ev">—</span></div>
+      <p class="note">This is a <b>fully optimal-stopping solve</b>, not a one-roll lookahead: it plays out every
+         possible chain of future decisions (bank or keep rolling, re-evaluated fresh at each subsequent roll)
+         and finds the break-even point where continuing stops paying off, for your exact dice count and points
+         banked so far. That matters because most rolls leave <i>some</i> dice unscored without fully clearing
+         the board (e.g. a 4-of-a-kind with one die left over) — real optimal play almost always keeps rolling
+         those leftover dice too, not just the (much rarer) full six-of-six clears. Rule of thumb it produces:
+         <b>keep rolling while your turn points are below the break-even number</b> for that many dice.</p>
+    </div>
+
+    <!-- TABLE -->
+    <div class="panel">
+      <h2>Per-dice odds</h2>
+      <table id="tbl">
+        <thead><tr><th>Dice</th><th>Farkle %</th><th>Avg roll pts</th><th>Full EV, 0 pts banked</th><th>Break-even bank</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note"><b>Farkle %</b> = chance a fresh roll of that many dice scores nothing (exact, all
+         combinations enumerated). <b>Avg roll pts</b> = mean points of a single roll only, counting farkles as
+         0 — this ignores everything that happens after, including further rolls. <b>Full EV, 0 pts banked</b> =
+         the true expected points from rolling that many dice starting fresh (0 at risk) and then playing every
+         subsequent decision optimally — solved via value iteration over every reachable (dice count, points
+         banked) state, not just a look at the next roll. <b>Break-even bank</b> = the exact turn-point level
+         above which banking beats continuing, under that same fully optimal play.</p>
+    </div>
+  </div>
+
+  <!-- SIMULATOR -->
+  <div class="panel" style="margin-top:20px">
+    <h2>Strategy simulator (Monte Carlo)</h2>
+    <p class="note" style="margin-top:0">Define two strategies and run thousands of simulated turns to compare
+       the <b>average points per turn</b> — the number that actually matters over a long game. A turn keeps
+       rolling until the strategy says bank, or it farkles (losing everything that turn). Hot dice (all six
+       scoring) re-roll all six. The <b>keep policy</b> is the key lever: "bank all scoring dice" sets aside
+       every scoring die each roll (more guaranteed points, fewer dice left → higher farkle risk next roll);
+       "keep only one die" sets aside a single 1 (or 5) and re-rolls everything else (fewer points banked, but
+       more dice stay in play → lower farkle risk and more shots at a big roll). "Chase hot dice" keeps minimal
+       like that, but grabs the <i>whole board</i> whenever a roll clears it (all kept dice score → re-roll all
+       six, points retained) — actively hunting the hot-dice bonus. On the roll where a turn <i>banks</i>, every
+       policy takes all scoring dice (you keep what scores when you stop). You can stop a turn three ways
+       (whichever triggers first): a points threshold, a farkle-risk cap, or a <b>dice floor</b> ("bank once
+       dice left ≤ N") — set the floor to 2 to model "stop after I'm down to one or two dice." Set a stop you
+       aren't using to its off value (bank 10000, risk 100, dice 0).</p>
+
+    <div class="cmp">
+      <div class="panel">
+        <div class="tag ta">Strategy A &mdash; e.g. Mom</div>
+        <label>Keep policy (which dice to set aside each roll)</label>
+        <select id="sa_keep">
+          <option value="all" selected>Bank all scoring dice</option>
+          <option value="comboPlusOne">Take combos, keep only one loose 1/5</option>
+          <option value="hotChase">Chase hot dice: clear board if you can, else keep one</option>
+          <option value="one">Keep only one die, re-roll the rest</option>
+        </select>
+        <label>Bank when turn points reach</label>
+        <input type="number" id="sa_bank" value="300" min="50" step="50">
+        <label>…or bank if next-roll farkle chance exceeds (%) — set 100 to ignore</label>
+        <input type="number" id="sa_risk" value="100" min="0" max="100" step="1">
+        <label>…or bank once dice left ≤ — set 0 to ignore</label>
+        <input type="number" id="sa_stopdice" value="0" min="0" max="5" step="1">
+      </div>
+      <div class="panel">
+        <div class="tag tb">Strategy B &mdash; e.g. you</div>
+        <label>Keep policy (which dice to set aside each roll)</label>
+        <select id="sb_keep">
+          <option value="all">Bank all scoring dice</option>
+          <option value="comboPlusOne">Take combos, keep only one loose 1/5</option>
+          <option value="hotChase" selected>Chase hot dice: clear board if you can, else keep one</option>
+          <option value="one">Keep only one die, re-roll the rest</option>
+        </select>
+        <label>Bank when turn points reach</label>
+        <input type="number" id="sb_bank" value="10000" min="50" step="50">
+        <label>…or bank if next-roll farkle chance exceeds (%) — set 100 to ignore</label>
+        <input type="number" id="sb_risk" value="100" min="0" max="100" step="1">
+        <label>…or bank once dice left ≤ — set 0 to ignore</label>
+        <input type="number" id="sb_stopdice" value="2" min="0" max="5" step="1">
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px;align-items:flex-end">
+      <div style="flex:2">
+        <label>Turns to simulate</label>
+        <input type="number" id="s_turns" value="50000" min="1000" step="1000">
+      </div>
+      <div style="flex:1"><button id="s_run">Run simulation</button></div>
+    </div>
+
+    <div class="cmp" id="s_out" style="display:none">
+      <div class="panel">
+        <div class="tag ta" id="ra_lbl">Strategy A</div>
+        <div class="stat"><span>Avg points / turn</span><span id="ra_mean" class="big" style="font-size:24px"></span></div>
+        <div class="stat"><span>Median</span><span id="ra_med"></span></div>
+        <div class="stat"><span>Farkle rate (turns scoring 0)</span><span id="ra_fk"></span></div>
+        <div class="stat"><span>Hot-dice resets / turn</span><span id="ra_hot"></span></div>
+        <div class="stat"><span>Turns with ≥1 hot dice</span><span id="ra_hotT"></span></div>
+        <div class="stat"><span>Best turn</span><span id="ra_max"></span></div>
+        <div class="hist" id="ra_hist"></div>
+        <div class="hlbl"><span>0</span><span id="ra_hmax"></span></div>
+      </div>
+      <div class="panel">
+        <div class="tag tb" id="rb_lbl">Strategy B</div>
+        <div class="stat"><span>Avg points / turn</span><span id="rb_mean" class="big" style="font-size:24px"></span></div>
+        <div class="stat"><span>Median</span><span id="rb_med"></span></div>
+        <div class="stat"><span>Farkle rate (turns scoring 0)</span><span id="rb_fk"></span></div>
+        <div class="stat"><span>Hot-dice resets / turn</span><span id="rb_hot"></span></div>
+        <div class="stat"><span>Turns with ≥1 hot dice</span><span id="rb_hotT"></span></div>
+        <div class="stat"><span>Best turn</span><span id="rb_max"></span></div>
+        <div class="hist" id="rb_hist"></div>
+        <div class="hlbl"><span>0</span><span id="rb_hmax"></span></div>
+      </div>
+    </div>
+    <div id="s_verdict" class="note" style="font-size:14px"></div>
+
+    <details>
+      <summary>Find the best simple "bank at X" threshold</summary>
+      <p class="note">Sweeps bank-at thresholds and reports which one yields the highest average points per
+         turn under the current rules (10k turns each).</p>
+      <button class="sec" id="sweep_run">Run sweep</button>
+      <div id="sweep_out" class="note" style="margin-top:10px"></div>
+    </details>
+
+    <p class="note"><b>Modeling assumptions:</b> the keep policy controls which scoring dice are set aside each
+       roll (see above). "Three 1s" is treated as three separate 100-point ones (splittable), so "keep one die"
+       can keep a single 1 and re-roll the other two; real combos (three+ of a kind, straights, three pairs,
+       four-plus-a-pair, two triplets) can't be split and are taken whole. On the banking roll every policy
+       takes all scoring dice. The continue/bank decision uses only banked points, next-roll farkle risk, and
+       dice left. This captures the real tradeoffs — how many dice to keep, whether to chase hot dice, and how
+       greedy to be — without claiming to be perfect optimal play (an expert tailors the keep choice to the
+       exact roll and score gap).</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* Farkle scoring engine (inlined — this file stays a single self-contained
+   static page with no external dependencies). Also used, byte-for-byte, in
+   play.html; keep the two copies in sync if this ever changes. Verified by
+   brute-force cross-check against all 55,986 possible dice rolls (n=1..6). */
+const FarkleEngine = (function(){
+  function defaultRules(){
+    return {
+      straight:true, straightPts:1500,
+      pairs:true, pairsPts:1500,
+      twoTrip:true, twoTripPts:2500,
+      fourPair:true, fourPairPts:1500,
+    };
+  }
+
+  // counts: array index 0..6, counts[v] = how many dice show face v. n = total dice.
+  // returns {points, used} -- best (max points; tie-break max dice used)
+  function scoreCounts(counts, n, R){
+    let bestPts = 0, bestUsed = 0;
+
+    if (n === 6){
+      if (R.straight && [1,2,3,4,5,6].every(v=>counts[v]===1))
+        consider(R.straightPts, 6);
+      if (R.pairs){
+        let pc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===2)pc++; else if(counts[v]!==0)ok=false; }
+        if(ok && pc===3) consider(R.pairsPts, 6);
+      }
+      if (R.twoTrip){
+        let tc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===3)tc++; else if(counts[v]!==0)ok=false; }
+        if(ok && tc===2) consider(R.twoTripPts, 6);
+      }
+      if (R.fourPair){
+        let has4=false, has2=false, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===4)has4=true; else if(counts[v]===2)has2=true; else if(counts[v]!==0)ok=false; }
+        if(ok && has4 && has2) consider(R.fourPairPts, 6);
+      }
+    }
+
+    let pts=0, used=0;
+    for(let v=1;v<=6;v++){
+      let c=counts[v];
+      if(c>=3){
+        if(c===6){pts+=3000;used+=6;c=0;}
+        else if(c===5){pts+=2000;used+=5;c=0;}
+        else if(c===4){pts+=1000;used+=4;c=0;}
+        else {pts+=(v===1?300:v*100);used+=3;c-=3;}
+      }
+      if(v===1){pts+=c*100;used+=c;}
+      else if(v===5){pts+=c*50;used+=c;}
+    }
+    consider(pts, used);
+
+    return {points:bestPts, used:bestUsed};
+
+    function consider(p,u){
+      if(p>bestPts || (p===bestPts && u>bestUsed)){bestPts=p;bestUsed=u;}
+    }
+  }
+
+  /* Splits a roll into atomic scoring pieces: indivisible combos (3+ of a
+     kind, 4/5/6ok, whole-set specials) plus splittable loose 1s/5s. */
+  function decompose(counts, n, R){
+    let comboPts=0, comboDice=0, looseOnes=0, looseFives=0;
+    for(let v=1;v<=6;v++){
+      let c=counts[v];
+      if(c>=3){
+        if(c===6){comboPts+=3000;comboDice+=6;c=0;}
+        else if(c===5){comboPts+=2000;comboDice+=5;c=0;}
+        else if(c===4){comboPts+=1000;comboDice+=4;c=0;}
+        else if(v===1){/* three 1s = 3 splittable loose ones */}
+        else {comboPts+=v*100;comboDice+=3;c-=3;}
+      }
+      if(v===1) looseOnes+=c;
+      else if(v===5) looseFives+=c;
+    }
+    let total=comboPts+looseOnes*100+looseFives*50;
+    let totalDice=comboDice+looseOnes+looseFives;
+
+    if(n===6){
+      let sp=0;
+      if(R.straight && [1,2,3,4,5,6].every(v=>counts[v]===1)) sp=Math.max(sp,R.straightPts);
+      if(R.pairs){let pc=0,ok=true;for(let v=1;v<=6;v++){if(counts[v]===2)pc++;else if(counts[v]!==0)ok=false;}if(ok&&pc===3)sp=Math.max(sp,R.pairsPts);}
+      if(R.twoTrip){let tc=0,ok=true;for(let v=1;v<=6;v++){if(counts[v]===3)tc++;else if(counts[v]!==0)ok=false;}if(ok&&tc===2)sp=Math.max(sp,R.twoTripPts);}
+      if(R.fourPair){let h4=false,h2=false,ok=true;for(let v=1;v<=6;v++){if(counts[v]===4)h4=true;else if(counts[v]===2)h2=true;else if(counts[v]!==0)ok=false;}if(ok&&h4&&h2)sp=Math.max(sp,R.fourPairPts);}
+      if(sp>total){comboPts=sp;comboDice=6;looseOnes=0;looseFives=0;total=sp;totalDice=6;}
+    }
+    return {comboPts,comboDice,looseOnes,looseFives,total,totalDice};
+  }
+
+  /* For interactive play: breaks a roll into independently selectable pieces.
+     - specials: whole-set alternatives (only when n===6), each an all-or-nothing
+       use of all 6 dice, mutually exclusive with everything else in the roll.
+     - combos: per-face 3+-of-a-kind groups (each all-or-nothing).
+     - looseOnes/looseFives: counts of individually-keepable single dice.
+     deadCount = dice that can't score at all (must always be re-rolled). */
+  function analyzeRoll(counts, n, R){
+    const specials=[];
+    if(n===6){
+      if(R.straight && [1,2,3,4,5,6].every(v=>counts[v]===1))
+        specials.push({key:'straight', label:'Straight 1–6', points:R.straightPts});
+      if(R.pairs){
+        let pc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===2)pc++; else if(counts[v]!==0)ok=false; }
+        if(ok && pc===3) specials.push({key:'pairs', label:'Three pairs', points:R.pairsPts});
+      }
+      if(R.twoTrip){
+        let tc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===3)tc++; else if(counts[v]!==0)ok=false; }
+        if(ok && tc===2) specials.push({key:'twoTrip', label:'Two triplets', points:R.twoTripPts});
+      }
+      if(R.fourPair){
+        let has4=false, has2=false, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===4)has4=true; else if(counts[v]===2)has2=true; else if(counts[v]!==0)ok=false; }
+        if(ok && has4 && has2) specials.push({key:'fourPair', label:'4 of a kind + a pair', points:R.fourPairPts});
+      }
+    }
+
+    const combos=[];
+    let looseOnes=0, looseFives=0, deadCount=0;
+    for(let v=1;v<=6;v++){
+      let c=counts[v];
+      if(c>=3){
+        if(c===6){combos.push({key:'combo'+v, face:v, points:3000, diceCount:6}); c=0;}
+        else if(c===5){combos.push({key:'combo'+v, face:v, points:2000, diceCount:5}); c=0;}
+        else if(c===4){combos.push({key:'combo'+v, face:v, points:1000, diceCount:4}); c=0;}
+        else if(v===1){ /* three 1s = 300, exactly equal to keeping 3 loose 1s (3x100) --
+                           no point cost to leaving them individually selectable, so don't
+                           force an all-or-nothing combo here (matches decompose() below) */ }
+        else { combos.push({key:'combo'+v, face:v, points:v*100, diceCount:3}); c-=3; }
+      }
+      if(v===1) looseOnes+=c;
+      else if(v===5) looseFives+=c;
+      else deadCount+=c;
+    }
+    return {specials, combos, looseOnes, looseFives, deadCount};
+  }
+
+  // returns {farkle: probability, avg: mean points per roll} via full enumeration
+  function enumerate(n, R){
+    const counts=[0,0,0,0,0,0,0];
+    let total=0, farkles=0, sumPts=0, hots=0;
+    (function rec(pos){
+      if(pos>n){
+        total++;
+        const s=scoreCounts(counts, n, R);
+        if(s.points===0) farkles++;
+        else if(s.used===n) hots++;   // fully cleared the board (hot dice) without farkling
+        sumPts+=s.points;
+        return;
+      }
+      for(let v=1;v<=6;v++){counts[v]++;rec(pos+1);counts[v]--;}
+    })(1);
+    return {farkle:farkles/total, avg:sumPts/total, hot:hots/total};
+  }
+
+  function buildStats(R){
+    const STATS={};
+    for(let n=1;n<=6;n++) STATS[n]=enumerate(n,R);
+    return STATS;
+  }
+
+  // Aggregated roll-outcome distribution for n dice: [{s: points, u: dice used, p: probability}, ...]
+  function outcomeDist(n, R){
+    const counts=[0,0,0,0,0,0,0];
+    const dist = new Map();
+    (function rec(pos){
+      if(pos>n){
+        const s = scoreCounts(counts, n, R);
+        const key = s.points+','+s.used;
+        dist.set(key, (dist.get(key)||0)+1);
+        return;
+      }
+      for(let v=1;v<=6;v++){counts[v]++;rec(pos+1);counts[v]--;}
+    })(1);
+    const total = Math.pow(6,n);
+    return [...dist.entries()].map(([k,c])=>{ const [s,u]=k.split(',').map(Number); return {s,u,p:c/total}; });
+  }
+
+  /* Full optimal-stopping value function via value iteration. at(n,S) = the
+     expected points you'll end a turn with, given n dice in hand and S points
+     already accumulated this turn (at risk), PLAYING OPTIMALLY from here on --
+     i.e. re-deciding bank-vs-roll at EVERY subsequent decision point, not just
+     this one. This matters a lot: rolling n dice usually leaves some (but not
+     all) dice scoring -- e.g. rolling 5 dice and getting a 4-of-a-kind leaves
+     1 die unscored -- and real optimal play almost always keeps rolling that
+     leftover die too. A simpler "one roll, chain only through forced hot dice"
+     model misses this (only ~3% of 5-dice rolls are true hot dice; ~89% leave
+     some dice unscored and open a further, voluntary continue decision), which
+     understates the value of rolling at low stakes and can even flip which of
+     two options is better (verified case: with 0 prior turn points, rolling 5
+     dice after keeping one 1 beats rolling 3 dice after keeping three 1s, once
+     this compounding is counted correctly -- the earlier, simpler model got
+     this backwards).
+     Solved via standard MDP value iteration over a discretized stake grid
+     (all scores are multiples of 50, so the grid is exact, no interpolation).
+     Verified against direct Monte Carlo of actual optimal play using the
+     derived thresholds (agreement within Monte Carlo noise, both for the
+     starting-value V(n,0) and for specific mid-turn states). */
+  function buildOptimalValues(R){
+    const DIST={}; for(let n=1;n<=6;n++) DIST[n]=outcomeDist(n,R);
+    const STEP=50, CAP=30000, NS=CAP/STEP+1;
+    const idx = S => Math.min(NS-1, Math.round(S/STEP));
+    const V={};
+    for(let n=1;n<=6;n++){ V[n]=new Float64Array(NS); for(let i=0;i<NS;i++) V[n][i]=i*STEP; }
+    let sweep=0, maxDelta=Infinity;
+    while(maxDelta>0.01 && sweep<500){
+      maxDelta=0;
+      for(let n=1;n<=6;n++){
+        const dist=DIST[n], newVn=new Float64Array(NS);
+        for(let i=0;i<NS;i++){
+          const S=i*STEP;
+          let cont=0;
+          for(const o of dist){
+            if(o.s===0) continue; // farkle contributes 0
+            const nd = (o.u===n) ? 6 : n-o.u;
+            cont += o.p * V[nd][idx(S+o.s)];
+          }
+          const val = Math.max(S, cont);
+          newVn[i]=val;
+          const d=Math.abs(val-V[n][i]);
+          if(d>maxDelta) maxDelta=d;
+        }
+        V[n]=newVn;
+      }
+      sweep++;
+    }
+    // Value of ACTUALLY rolling n dice from stake S, then playing optimally after that roll --
+    // NOT clamped to S even when banking would be the smarter move. at(n,S) = max(S, this),
+    // so once banking wins, at() just echoes S back, which is correct for finding the best
+    // action but WRONG to display as "here's what continuing would get you": that silently
+    // substitutes the safe number for the actual (lower) risk of rolling anyway, making a
+    // decisive "banking is clearly better" situation look like a coin-flip tie.
+    function atFn(n, S){ return S>=CAP ? S : V[n][idx(S)]; }
+    function continueValueFn(n, S){
+      let cont=0;
+      for(const o of DIST[n]){
+        if(o.s===0) continue;
+        const nd = (o.u===n) ? 6 : n-o.u;
+        cont += o.p * atFn(nd, S+o.s);
+      }
+      return cont;
+    }
+    return {
+      STEP, CAP,
+      // Value of being in state (n dice in hand, S points at risk), playing optimally onward.
+      // Beyond CAP, banking is assumed optimal (a safe assumption at stakes this extreme).
+      // Use this to find the BEST ACTION (compare against S) -- not to display "the value of
+      // continuing," which is continueValue() below.
+      at: atFn,
+      continueValue: continueValueFn,
+    };
+  }
+
+  function rollDice(n){
+    const arr=[];
+    for(let i=0;i<n;i++) arr.push(1+(Math.random()*6|0));
+    return arr;
+  }
+
+  function toCounts(diceArr){
+    const c=[0,0,0,0,0,0,0];
+    for(const v of diceArr) c[v]++;
+    return c;
+  }
+
+  return {defaultRules, scoreCounts, decompose, analyzeRoll, enumerate, buildStats, outcomeDist, buildOptimalValues, rollDice, toCounts};
+})();
+
+/* ---------- rules ---------- */
+function readRules(){
+  return {
+    straight:  document.getElementById('r_straight').checked,
+    straightPts: +document.getElementById('v_straight').value,
+    pairs:     document.getElementById('r_pairs').checked,
+    pairsPts:  +document.getElementById('v_pairs').value,
+    twoTrip:   document.getElementById('r_twotrip').checked,
+    twoTripPts:+document.getElementById('v_twotrip').value,
+    fourPair:  document.getElementById('r_fourpair').checked,
+    fourPairPts:+document.getElementById('v_fourpair').value,
+  };
+}
+
+/* ---------- scoring (shared engine, inlined above) ---------- */
+const {scoreCounts, decompose} = FarkleEngine;
+
+// What to set aside on a roll we intend to KEEP ROLLING after (n = dice in hand).
+// Returns {points, dice}. (Caller has already checked d.total>0.)
+// On the roll where a player BANKS, they always take every scoring die instead
+// (d.total / d.totalDice) — handled in simulateTurn, not here.
+function keepContinue(d, n, policy){
+  if(policy==='all') return {points:d.total, dice:d.totalDice};
+  const hasOne=d.looseOnes>0, hasFive=d.looseFives>0;
+  // combos + at most one loose single
+  function comboPlusOne(){
+    let pts=d.comboPts, dice=d.comboDice;
+    if(hasOne){pts+=100;dice+=1;} else if(hasFive){pts+=50;dice+=1;}
+    return {points:pts, dice};
+  }
+  if(policy==='hotChase'){
+    // clear the whole board when possible -> hot dice; otherwise keep minimal
+    if(d.totalDice===n) return {points:d.total, dice:n};
+    return comboPlusOne();
+  }
+  if(policy==='comboPlusOne') return comboPlusOne();
+  // policy==='one' : keep the single smallest scoring unit, re-roll the rest
+  if(hasOne) return {points:100, dice:1};
+  if(hasFive) return {points:50, dice:1};
+  return {points:d.comboPts, dice:d.comboDice};       // forced: only combos scored
+}
+
+/* ---------- recompute everything ---------- */
+let STATS={}; // STATS[n] = {farkle, avg}
+let OV=null;  // optimal-play value function: OV.at(n,S) -- see FarkleEngine.buildOptimalValues
+function recompute(){
+  const R=readRules();
+  STATS=FarkleEngine.buildStats(R);
+  OV=FarkleEngine.buildOptimalValues(R);
+  renderTable();
+  updateAdvisor();
+}
+
+// True optimal break-even: smallest stake S at which OV.at(n,S)===S (banking stops being worse
+// than rolling). Found by scanning the same discretized grid OV was solved on.
+function breakeven(n){
+  for(let S=0; S<=OV.CAP; S+=OV.STEP){
+    if(Math.abs(OV.at(n,S)-S)<0.01) return S;
+  }
+  return Infinity;
+}
+
+function renderTable(){
+  const tb=document.querySelector('#tbl tbody');
+  tb.innerHTML='';
+  for(let n=6;n>=1;n--){
+    const s=STATS[n], be=breakeven(n);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${n}</td>
+      <td>${(s.farkle*100).toFixed(1)}%</td>
+      <td>${s.avg.toFixed(0)}</td>
+      <td>${OV.at(n,0).toFixed(0)}</td>
+      <td>${be===Infinity?'always roll':Math.round(be)}</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function updateAdvisor(){
+  const n=+document.getElementById('a_dice').value;
+  const pts=+document.getElementById('a_pts').value||0;
+  const s=STATS[n], f=s.farkle, be=breakeven(n);
+  // continueValue(), NOT at() -- at() is the value of playing this state OPTIMALLY, which once
+  // banking is the right call just echoes the bank amount back (correct for deciding what to
+  // do, but wrong to display as "here's what rolling gets you": it would make a decisive
+  // "banking wins by a lot" situation display as an exact tie).
+  const evRollRounded = Math.round(OV.continueValue(n, pts));
+  const evBank = Math.round(pts);
+  const tied = evRollRounded === evBank;
+  const roll = evRollRounded > evBank;
+  document.getElementById('a_f').textContent=(f*100).toFixed(1)+'%';
+  document.getElementById('a_g').textContent=s.avg.toFixed(0);
+  document.getElementById('a_be').textContent=be===Infinity?'always roll':Math.round(be);
+  document.getElementById('a_ev').textContent=`${evRollRounded} vs ${evBank}`;
+  const v=document.getElementById('a_verdict');
+  v.textContent= tied ? '● TIED' : (roll ? '▶ ROLL' : '■ BANK');
+  v.className='verdict'+(tied ? '' : (roll?' roll':' bank'));
+}
+
+/* ---------- monte carlo ---------- */
+function rollN(n){const a=[0,0,0,0,0,0,0];for(let i=0;i<n;i++)a[1+(Math.random()*6|0)]++;return a;}
+
+function simulateTurn(strat, R){
+  let dice=6, turn=0, hots=0;
+  const bank=strat.bank, risk=strat.risk, stopDice=strat.stopDice||0, keep=strat.keep||'all';
+  for(;;){
+    const counts=rollN(dice);
+    const d=decompose(counts, dice, R);
+    if(d.total===0) return {pts:0, hots};            // farkle -> lose turn (policy-independent)
+
+    const k=keepContinue(d, dice, keep);             // what we'd keep if we roll again
+    if(k.dice===dice){                               // kept the whole board -> HOT DICE
+      turn+=d.total; hots++; dice=6;
+      if(turn>=bank) return {pts:turn, hots};         // free re-roll, but may choose to bank
+      continue;
+    }
+    const diceNext=dice-k.dice;                      // dice we'd re-roll if we continue
+    const stop = (turn+d.total>=bank)                // banking now would hit the point goal
+              || (STATS[diceNext].farkle*100>risk)   // continuing is too risky
+              || (diceNext<=stopDice);               // too few dice left to keep rolling
+    if(stop){ turn+=d.total; return {pts:turn, hots}; }  // BANK: take every scoring die
+    turn+=k.points; dice=diceNext;                   // CONTINUE: keep minimal per policy
+  }
+}
+
+function runStrategy(strat, turns, R){
+  let sum=0, fk=0, max=0, hots=0, hotTurns=0;
+  const results=new Array(turns);
+  for(let i=0;i<turns;i++){
+    const o=simulateTurn(strat,R);
+    results[i]=o.pts; sum+=o.pts; if(o.pts===0)fk++; if(o.pts>max)max=o.pts;
+    hots+=o.hots; if(o.hots>0)hotTurns++;
+  }
+  results.sort((a,b)=>a-b);
+  return {mean:sum/turns, median:results[turns>>1], farkleRate:fk/turns, max,
+          hotPerTurn:hots/turns, hotTurnRate:hotTurns/turns, results};
+}
+
+function buildHist(results, max, cls){
+  const buckets=20, w=Math.max(1,Math.ceil((max+1)/buckets)), h=new Array(buckets).fill(0);
+  for(const r of results){let b=Math.min(buckets-1,Math.floor(r/w));h[b]++;}
+  const peak=Math.max(...h,1);
+  return h.map(c=>`<div class="bar ${cls}" style="height:${(c/peak*100).toFixed(1)}%" title="${c}"></div>`).join('');
+}
+
+function runSim(){
+  const R=readRules();
+  const turns=Math.max(1000,+document.getElementById('s_turns').value||50000);
+  const A={bank:+document.getElementById('sa_bank').value, risk:+document.getElementById('sa_risk').value, keep:document.getElementById('sa_keep').value, stopDice:+document.getElementById('sa_stopdice').value};
+  const B={bank:+document.getElementById('sb_bank').value, risk:+document.getElementById('sb_risk').value, keep:document.getElementById('sb_keep').value, stopDice:+document.getElementById('sb_stopdice').value};
+  const ra=runStrategy(A,turns,R), rb=runStrategy(B,turns,R);
+  document.getElementById('s_out').style.display='grid';
+
+  fill('ra',ra,A); fill('rb',rb,B);
+  const gMax=Math.max(ra.max,rb.max);
+  document.getElementById('ra_hist').innerHTML=buildHist(ra.results,gMax,'');
+  document.getElementById('rb_hist').innerHTML=buildHist(rb.results,gMax,'b');
+  document.getElementById('ra_hmax').textContent=gMax;
+  document.getElementById('rb_hmax').textContent=gMax;
+
+  const diff=ra.mean-rb.mean, win=diff>0?'A':'B', by=Math.abs(diff).toFixed(1);
+  document.getElementById('s_verdict').innerHTML=
+    `<b class="winner">Strategy ${win} wins</b> by ${by} points per turn on average `+
+    `(${ra.mean.toFixed(1)} vs ${rb.mean.toFixed(1)}). Over a 10,000-point game that's roughly `+
+    `${Math.round(Math.abs(diff)/Math.max(ra.mean,rb.mean)*100)/1} fewer turns... `+
+    `more banked-points-per-turn means reaching the finish line faster.`;
+
+  function fill(p,r,strat){
+    const keepTxt={all:'bank all dice',comboPlusOne:'combos + one single',hotChase:'chase hot dice',one:'keep one die'}[strat.keep||'all'];
+    document.getElementById(p+'_lbl').textContent=
+      `${p==='ra'?'A':'B'}: ${keepTxt}`+
+      `${strat.bank<10000?`, bank @ ${strat.bank}`:''}`+
+      `${strat.risk<100?`, stop >${strat.risk}% risk`:''}`+
+      `${strat.stopDice>0?`, stop ≤ ${strat.stopDice} dice`:''}`;
+    document.getElementById(p+'_mean').textContent=r.mean.toFixed(1);
+    document.getElementById(p+'_med').textContent=r.median;
+    document.getElementById(p+'_fk').textContent=(r.farkleRate*100).toFixed(1)+'%';
+    document.getElementById(p+'_hot').textContent=r.hotPerTurn.toFixed(2);
+    document.getElementById(p+'_hotT').textContent=(r.hotTurnRate*100).toFixed(1)+'%';
+    document.getElementById(p+'_max').textContent=r.max;
+  }
+}
+
+function runSweep(){
+  const R=readRules(), out=document.getElementById('sweep_out');
+  out.textContent='Running…';
+  setTimeout(()=>{
+    const keeps=[['all','bank all dice'],['comboPlusOne','combos + one single'],['hotChase','chase hot dice'],['one','keep one die']];
+    let best=null;
+    const rows=[];
+    for(const [keep,kt] of keeps){
+      for(let bank=200;bank<=1500;bank+=50){
+        const r=runStrategy({bank,risk:100,keep},10000,R);
+        rows.push({keep:kt,bank,mean:r.mean});
+        if(!best||r.mean>best.mean) best={keep:kt,bank,mean:r.mean};
+      }
+    }
+    rows.sort((a,b)=>b.mean-a.mean);
+    const top=rows.slice(0,6).map(r=>`${r.keep}, bank @ ${r.bank} → ${r.mean.toFixed(1)}/turn`).join('<br>');
+    out.innerHTML=`<b>Best overall: ${best.keep}, bank at ${best.bank}</b> (${best.mean.toFixed(1)} pts/turn).<br><br>`+
+      `<b>Top 6 combinations:</b><br>${top}`;
+  },20);
+}
+
+/* ---------- wire up ---------- */
+['a_dice','a_pts'].forEach(id=>document.getElementById(id).addEventListener('input',updateAdvisor));
+['r_straight','v_straight','r_pairs','v_pairs','r_twotrip','v_twotrip','r_fourpair','v_fourpair']
+  .forEach(id=>document.getElementById(id).addEventListener('input',recompute));
+document.getElementById('s_run').addEventListener('click',runSim);
+document.getElementById('sweep_run').addEventListener('click',runSweep);
+
+recompute();
+</script>
+</body>
+</html>

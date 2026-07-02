@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farkle Play Mode</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#181b22; --panel2:#1f232c; --ink:#e8eaed; --mut:#9aa3b2;
+    --acc:#5b9dff; --good:#3ecf8e; --bad:#ff6b6b; --warn:#ffcf5b; --line:#2a2f3a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);padding:24px}
+  h1{font-size:24px;margin:0 0 4px}
+  h2{font-size:17px;margin:0 0 12px;color:var(--acc)}
+  .sub{color:var(--mut);margin:0 0 20px;max-width:820px}
+  .sub a{color:var(--acc)}
+  .wrap{max-width:900px;margin:0 auto}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px}
+  .row{display:flex;gap:14px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:140px}
+  button{background:var(--acc);color:#06101f;border:0;border-radius:9px;padding:12px 18px;font-size:15px;
+         font-weight:700;cursor:pointer}
+  button:hover:not(:disabled){filter:brightness(1.08)}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  button.bad{background:var(--bad);color:#2a0a0a}
+  button.good{background:var(--good);color:#062015}
+
+  .scoreboard{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:4px}
+  .sb-item{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .sb-item .lbl{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  .sb-item .val{font-size:26px;font-weight:800;margin-top:2px}
+
+  .dice-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0}
+  .die{width:64px;height:64px;border-radius:12px;background:var(--panel2);border:2px solid var(--line);
+       display:flex;align-items:center;justify-content:center;font-size:38px;user-select:none;
+       transition:transform .1s, border-color .1s, background .1s}
+  .die.dead{opacity:.35}
+  .die.selectable{cursor:pointer}
+  .die.selectable:hover{border-color:#3a4152}
+  .die.selected{border-color:var(--acc);background:#182338;transform:translateY(-3px)}
+  .die.special-eligible{box-shadow:0 0 0 2px var(--good) inset}
+
+  .piece{display:inline-flex;align-items:center;gap:8px;background:var(--panel2);border:2px solid var(--line);
+         border-radius:10px;padding:10px 14px;margin:4px 6px 4px 0;cursor:pointer;font-size:15px}
+  .piece.selected{border-color:var(--acc);background:#182338}
+  .piece .pts{color:var(--warn);font-weight:700}
+  .piece:hover{border-color:#3a4152}
+  .piece.special{border-color:var(--good)}
+  .piece.special.selected{border-color:var(--good);background:#0f2a20}
+  .stepper{display:inline-flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);
+           border-radius:10px;padding:6px 10px;margin:4px 6px 4px 0}
+  .stepper button{padding:2px 10px;font-size:16px;border-radius:6px}
+  .stepper .n{min-width:18px;text-align:center;font-weight:700}
+
+  .stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+  .stat span:first-child{color:var(--mut)}
+  .stat span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+
+  .banner{border-radius:10px;padding:14px 18px;font-size:18px;font-weight:800;text-align:center;margin-bottom:16px}
+  .banner.farkle{background:#2a0f12;color:var(--bad);border:1px solid #4a1a1f}
+  .banner.hot{background:#0f2a1c;color:var(--good);border:1px solid #1f4a35}
+  .banner.idle{background:var(--panel2);color:var(--mut);border:1px solid var(--line)}
+
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+  th,td{padding:6px 6px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase}
+  .note{color:var(--mut);font-size:12.5px;margin-top:10px;line-height:1.5}
+  .hint{background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;
+        font-size:13.5px;color:var(--mut);margin-top:12px}
+  .hint b{color:var(--ink)}
+  .toggles{display:flex;flex-wrap:wrap;gap:6px 16px}
+  .toggles label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:13.5px}
+  .toggles input[type=checkbox]{width:auto}
+  details summary{cursor:pointer;color:var(--acc);margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎲 Farkle Play Mode</h1>
+  <p class="sub">Roll real dice, choose exactly what you'd keep, and see the odds behind every decision as you
+     go. Your choices don't have to match any "optimal" rule — this is for trying out your own instincts and
+     watching how they play out over a session. See also the
+     <a href="index.html">Odds &amp; Strategy Simulator ←</a> for exact probabilities and Monte Carlo strategy
+     comparisons.</p>
+
+  <details class="panel" style="margin-bottom:16px">
+    <summary>Scoring rules</summary>
+    <div class="toggles" id="rules">
+      <label><input type="checkbox" id="r_straight" checked> Straight 1–6 = <input type="number" id="v_straight" value="1500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+      <label><input type="checkbox" id="r_pairs" checked> Three pairs = <input type="number" id="v_pairs" value="1500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+      <label><input type="checkbox" id="r_twotrip" checked> Two triplets = <input type="number" id="v_twotrip" value="2500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+      <label><input type="checkbox" id="r_fourpair" checked> 4 of a kind + a pair = <input type="number" id="v_fourpair" value="1500" style="width:70px;display:inline-block;padding:3px 6px"></label>
+    </div>
+    <p class="note">Single 1=100, single 5=50, three 1s=300, three N=N×100, 4/5/6-of-a-kind=1000/2000/3000.
+       Changing rules mid-session resets your current turn (session log is kept).</p>
+  </details>
+
+  <div class="panel">
+    <div class="scoreboard">
+      <div class="sb-item"><div class="lbl">Turn points</div><div class="val" id="sb_turn">0</div></div>
+      <div class="sb-item"><div class="lbl">Dice in hand</div><div class="val" id="sb_dice">6</div></div>
+      <div class="sb-item"><div class="lbl">Session banked</div><div class="val" id="sb_session">0</div></div>
+      <div class="sb-item"><div class="lbl">Turns played</div><div class="val" id="sb_turns">0</div></div>
+    </div>
+
+    <div id="banner" class="banner idle">Ready to roll.</div>
+
+    <div class="dice-row" id="diceRow"></div>
+
+    <div id="pieces"></div>
+
+    <div id="oddsBox" class="hint" style="display:none"></div>
+
+    <div class="row" style="margin-top:16px">
+      <button id="btnRoll">🎲 Roll dice</button>
+      <button id="btnContinue" class="sec" disabled>↻ Reroll remaining (keep selection)</button>
+      <button id="btnBank" class="good" disabled>🏦 Bank turn</button>
+      <button id="btnNewTurn" class="sec" style="display:none">Start new turn</button>
+    </div>
+    <p class="note" id="ruleNote">Tap dice (or the equivalent pieces below them) to choose what you'd keep,
+       then either reroll the rest or bank the turn. Matching dice (three-of-a-kind and up, or a special like a
+       straight) toggle together as one group; single 1s and 5s toggle individually — tap a die to select up
+       through it, tap it again to release. Banking always takes every scoring die on that roll (you can't leave
+       points on the table when you stop) — your selection only matters for what you carry into the next roll.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Session log</h2>
+    <div class="row" style="margin-bottom:10px">
+      <div class="stat"><span>Your avg pts/turn</span><span id="log_avg">—</span></div>
+      <div class="stat"><span>Your farkle rate</span><span id="log_fk">—</span></div>
+      <div class="stat"><span>Hot dice this session</span><span id="log_hot">—</span></div>
+      <div class="stat"><span>Reference: bank-all @300 (5k sim)</span><span id="log_ref">—</span></div>
+    </div>
+    <table id="logTbl"><thead><tr><th>#</th><th>Rolls</th><th>Result</th><th>Hot dice</th></tr></thead><tbody></tbody></table>
+    <p class="note">"Reference" runs a quick 5,000-turn simulation of the simplest strategy (bank everything
+       that scores, stop once turn points reach 300) under the current rules, so you can see whether your
+       live choices are beating that baseline.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Decision log</h2>
+    <p class="note" style="margin-top:0">Every time you bank or reroll, this logs the decision and grades it
+       against whichever choice has the higher expected value — computed via a full optimal-play solve, not
+       just a look at the roll in front of you. That matters: most rolls leave <i>some</i> dice unscored (e.g. a
+       4-of-a-kind with one die left over) without fully clearing the board, and real optimal play almost always
+       keeps rolling those leftover dice too — this grading correctly credits that whole chain of further
+       decisions, not just the immediate roll. Grading happens at the moment you decide, using the odds, not the
+       outcome — so a "wrong" call that happens to pay off isn't secretly right, and a "right" call that still
+       farkles isn't a mistake. It grades the plain bank-vs-reroll-everything question, regardless of which
+       specific dice you'd have chosen to keep if you did reroll.</p>
+    <div class="row" style="margin-bottom:10px">
+      <div class="stat"><span>Decisions matching the EV call</span><span id="dl_acc">—</span></div>
+      <div class="stat"><span>Total / avg regret</span><span id="dl_regret">—</span></div>
+    </div>
+    <table id="decisionTbl">
+      <thead><tr><th>Turn</th><th>Roll</th><th>Dice</th><th>Pts before</th><th>Roll scored</th><th>You</th><th>EV said</th><th>✓</th><th>Regret</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="row" style="margin-top:14px;align-items:center">
+      <button class="sec" id="btnClearLog">Clear decision log</button>
+      <button class="sec" id="btnCopyLog">📋 Copy log (JSON)</button>
+      <button class="sec" id="btnDownloadLog">💾 Download log (.json)</button>
+      <span id="exportStatus" class="note" style="margin:0"></span>
+    </div>
+    <p class="note">Copy or download the full session (every decision, the rules used, and your summary stats)
+       to review later — paste it into a Claude Code chat on this repo and ask it to look for decisions that
+       don't match the statistically correct call, which can surface places your instincts and the math
+       disagree.</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// Bump this whenever the EV/grading math changes (gradeDecision, renderOdds, or the
+// FarkleEngine value function itself) and note why in Farkle/CLAUDE.md's version log.
+// Included in every export so a stale session can be spotted at a glance instead of
+// cross-referencing exportedAt against git log timestamps -- which is how the first three
+// exported sessions all turned out to predate whatever fix was most recently shipped.
+const ENGINE_VERSION = 4; // 4: OV.continueValue() added -- evReroll no longer clamps to the bank amount when banking wins
+
+/* Farkle scoring engine (inlined — this file stays a single self-contained
+   static page with no external dependencies). Also used, byte-for-byte, in
+   index.html; keep the two copies in sync if this ever changes. Verified by
+   brute-force cross-check against all 55,986 possible dice rolls (n=1..6). */
+const FarkleEngine = (function(){
+  function defaultRules(){
+    return {
+      straight:true, straightPts:1500,
+      pairs:true, pairsPts:1500,
+      twoTrip:true, twoTripPts:2500,
+      fourPair:true, fourPairPts:1500,
+    };
+  }
+
+  // counts: array index 0..6, counts[v] = how many dice show face v. n = total dice.
+  // returns {points, used} -- best (max points; tie-break max dice used)
+  function scoreCounts(counts, n, R){
+    let bestPts = 0, bestUsed = 0;
+
+    if (n === 6){
+      if (R.straight && [1,2,3,4,5,6].every(v=>counts[v]===1))
+        consider(R.straightPts, 6);
+      if (R.pairs){
+        let pc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===2)pc++; else if(counts[v]!==0)ok=false; }
+        if(ok && pc===3) consider(R.pairsPts, 6);
+      }
+      if (R.twoTrip){
+        let tc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===3)tc++; else if(counts[v]!==0)ok=false; }
+        if(ok && tc===2) consider(R.twoTripPts, 6);
+      }
+      if (R.fourPair){
+        let has4=false, has2=false, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===4)has4=true; else if(counts[v]===2)has2=true; else if(counts[v]!==0)ok=false; }
+        if(ok && has4 && has2) consider(R.fourPairPts, 6);
+      }
+    }
+
+    let pts=0, used=0;
+    for(let v=1;v<=6;v++){
+      let c=counts[v];
+      if(c>=3){
+        if(c===6){pts+=3000;used+=6;c=0;}
+        else if(c===5){pts+=2000;used+=5;c=0;}
+        else if(c===4){pts+=1000;used+=4;c=0;}
+        else {pts+=(v===1?300:v*100);used+=3;c-=3;}
+      }
+      if(v===1){pts+=c*100;used+=c;}
+      else if(v===5){pts+=c*50;used+=c;}
+    }
+    consider(pts, used);
+
+    return {points:bestPts, used:bestUsed};
+
+    function consider(p,u){
+      if(p>bestPts || (p===bestPts && u>bestUsed)){bestPts=p;bestUsed=u;}
+    }
+  }
+
+  /* Splits a roll into atomic scoring pieces: indivisible combos (3+ of a
+     kind, 4/5/6ok, whole-set specials) plus splittable loose 1s/5s. */
+  function decompose(counts, n, R){
+    let comboPts=0, comboDice=0, looseOnes=0, looseFives=0;
+    for(let v=1;v<=6;v++){
+      let c=counts[v];
+      if(c>=3){
+        if(c===6){comboPts+=3000;comboDice+=6;c=0;}
+        else if(c===5){comboPts+=2000;comboDice+=5;c=0;}
+        else if(c===4){comboPts+=1000;comboDice+=4;c=0;}
+        else if(v===1){/* three 1s = 3 splittable loose ones */}
+        else {comboPts+=v*100;comboDice+=3;c-=3;}
+      }
+      if(v===1) looseOnes+=c;
+      else if(v===5) looseFives+=c;
+    }
+    let total=comboPts+looseOnes*100+looseFives*50;
+    let totalDice=comboDice+looseOnes+looseFives;
+
+    if(n===6){
+      let sp=0;
+      if(R.straight && [1,2,3,4,5,6].every(v=>counts[v]===1)) sp=Math.max(sp,R.straightPts);
+      if(R.pairs){let pc=0,ok=true;for(let v=1;v<=6;v++){if(counts[v]===2)pc++;else if(counts[v]!==0)ok=false;}if(ok&&pc===3)sp=Math.max(sp,R.pairsPts);}
+      if(R.twoTrip){let tc=0,ok=true;for(let v=1;v<=6;v++){if(counts[v]===3)tc++;else if(counts[v]!==0)ok=false;}if(ok&&tc===2)sp=Math.max(sp,R.twoTripPts);}
+      if(R.fourPair){let h4=false,h2=false,ok=true;for(let v=1;v<=6;v++){if(counts[v]===4)h4=true;else if(counts[v]===2)h2=true;else if(counts[v]!==0)ok=false;}if(ok&&h4&&h2)sp=Math.max(sp,R.fourPairPts);}
+      if(sp>total){comboPts=sp;comboDice=6;looseOnes=0;looseFives=0;total=sp;totalDice=6;}
+    }
+    return {comboPts,comboDice,looseOnes,looseFives,total,totalDice};
+  }
+
+  /* For interactive play: breaks a roll into independently selectable pieces.
+     - specials: whole-set alternatives (only when n===6), each an all-or-nothing
+       use of all 6 dice, mutually exclusive with everything else in the roll.
+     - combos: per-face 3+-of-a-kind groups (each all-or-nothing).
+     - looseOnes/looseFives: counts of individually-keepable single dice.
+     deadCount = dice that can't score at all (must always be re-rolled). */
+  function analyzeRoll(counts, n, R){
+    const specials=[];
+    if(n===6){
+      if(R.straight && [1,2,3,4,5,6].every(v=>counts[v]===1))
+        specials.push({key:'straight', label:'Straight 1–6', points:R.straightPts});
+      if(R.pairs){
+        let pc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===2)pc++; else if(counts[v]!==0)ok=false; }
+        if(ok && pc===3) specials.push({key:'pairs', label:'Three pairs', points:R.pairsPts});
+      }
+      if(R.twoTrip){
+        let tc=0, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===3)tc++; else if(counts[v]!==0)ok=false; }
+        if(ok && tc===2) specials.push({key:'twoTrip', label:'Two triplets', points:R.twoTripPts});
+      }
+      if(R.fourPair){
+        let has4=false, has2=false, ok=true;
+        for(let v=1;v<=6;v++){ if(counts[v]===4)has4=true; else if(counts[v]===2)has2=true; else if(counts[v]!==0)ok=false; }
+        if(ok && has4 && has2) specials.push({key:'fourPair', label:'4 of a kind + a pair', points:R.fourPairPts});
+      }
+    }
+
+    const combos=[];
+    let looseOnes=0, looseFives=0, deadCount=0;
+    for(let v=1;v<=6;v++){
+      let c=counts[v];
+      if(c>=3){
+        if(c===6){combos.push({key:'combo'+v, face:v, points:3000, diceCount:6}); c=0;}
+        else if(c===5){combos.push({key:'combo'+v, face:v, points:2000, diceCount:5}); c=0;}
+        else if(c===4){combos.push({key:'combo'+v, face:v, points:1000, diceCount:4}); c=0;}
+        else if(v===1){ /* three 1s = 300, exactly equal to keeping 3 loose 1s (3x100) --
+                           no point cost to leaving them individually selectable, so don't
+                           force an all-or-nothing combo here (matches decompose() below) */ }
+        else { combos.push({key:'combo'+v, face:v, points:v*100, diceCount:3}); c-=3; }
+      }
+      if(v===1) looseOnes+=c;
+      else if(v===5) looseFives+=c;
+      else deadCount+=c;
+    }
+    return {specials, combos, looseOnes, looseFives, deadCount};
+  }
+
+  // returns {farkle: probability, avg: mean points per roll} via full enumeration
+  function enumerate(n, R){
+    const counts=[0,0,0,0,0,0,0];
+    let total=0, farkles=0, sumPts=0, hots=0;
+    (function rec(pos){
+      if(pos>n){
+        total++;
+        const s=scoreCounts(counts, n, R);
+        if(s.points===0) farkles++;
+        else if(s.used===n) hots++;   // fully cleared the board (hot dice) without farkling
+        sumPts+=s.points;
+        return;
+      }
+      for(let v=1;v<=6;v++){counts[v]++;rec(pos+1);counts[v]--;}
+    })(1);
+    return {farkle:farkles/total, avg:sumPts/total, hot:hots/total};
+  }
+
+  function buildStats(R){
+    const STATS={};
+    for(let n=1;n<=6;n++) STATS[n]=enumerate(n,R);
+    return STATS;
+  }
+
+  // Aggregated roll-outcome distribution for n dice: [{s: points, u: dice used, p: probability}, ...]
+  function outcomeDist(n, R){
+    const counts=[0,0,0,0,0,0,0];
+    const dist = new Map();
+    (function rec(pos){
+      if(pos>n){
+        const s = scoreCounts(counts, n, R);
+        const key = s.points+','+s.used;
+        dist.set(key, (dist.get(key)||0)+1);
+        return;
+      }
+      for(let v=1;v<=6;v++){counts[v]++;rec(pos+1);counts[v]--;}
+    })(1);
+    const total = Math.pow(6,n);
+    return [...dist.entries()].map(([k,c])=>{ const [s,u]=k.split(',').map(Number); return {s,u,p:c/total}; });
+  }
+
+  /* Full optimal-stopping value function via value iteration. at(n,S) = the
+     expected points you'll end a turn with, given n dice in hand and S points
+     already accumulated this turn (at risk), PLAYING OPTIMALLY from here on --
+     i.e. re-deciding bank-vs-roll at EVERY subsequent decision point, not just
+     this one. This matters a lot: rolling n dice usually leaves some (but not
+     all) dice scoring -- e.g. rolling 5 dice and getting a 4-of-a-kind leaves
+     1 die unscored -- and real optimal play almost always keeps rolling that
+     leftover die too. A simpler "one roll, chain only through forced hot dice"
+     model misses this (only ~3% of 5-dice rolls are true hot dice; ~89% leave
+     some dice unscored and open a further, voluntary continue decision), which
+     understates the value of rolling at low stakes and can even flip which of
+     two options is better (verified case: with 0 prior turn points, rolling 5
+     dice after keeping one 1 beats rolling 3 dice after keeping three 1s, once
+     this compounding is counted correctly -- the earlier, simpler model got
+     this backwards).
+     Solved via standard MDP value iteration over a discretized stake grid
+     (all scores are multiples of 50, so the grid is exact, no interpolation).
+     Verified against direct Monte Carlo of actual optimal play using the
+     derived thresholds (agreement within Monte Carlo noise, both for the
+     starting-value V(n,0) and for specific mid-turn states). */
+  function buildOptimalValues(R){
+    const DIST={}; for(let n=1;n<=6;n++) DIST[n]=outcomeDist(n,R);
+    const STEP=50, CAP=30000, NS=CAP/STEP+1;
+    const idx = S => Math.min(NS-1, Math.round(S/STEP));
+    const V={};
+    for(let n=1;n<=6;n++){ V[n]=new Float64Array(NS); for(let i=0;i<NS;i++) V[n][i]=i*STEP; }
+    let sweep=0, maxDelta=Infinity;
+    while(maxDelta>0.01 && sweep<500){
+      maxDelta=0;
+      for(let n=1;n<=6;n++){
+        const dist=DIST[n], newVn=new Float64Array(NS);
+        for(let i=0;i<NS;i++){
+          const S=i*STEP;
+          let cont=0;
+          for(const o of dist){
+            if(o.s===0) continue; // farkle contributes 0
+            const nd = (o.u===n) ? 6 : n-o.u;
+            cont += o.p * V[nd][idx(S+o.s)];
+          }
+          const val = Math.max(S, cont);
+          newVn[i]=val;
+          const d=Math.abs(val-V[n][i]);
+          if(d>maxDelta) maxDelta=d;
+        }
+        V[n]=newVn;
+      }
+      sweep++;
+    }
+    // Value of ACTUALLY rolling n dice from stake S, then playing optimally after that roll --
+    // NOT clamped to S even when banking would be the smarter move. at(n,S) = max(S, this),
+    // so once banking wins, at() just echoes S back, which is correct for finding the best
+    // action but WRONG to display as "here's what continuing would get you": that silently
+    // substitutes the safe number for the actual (lower) risk of rolling anyway, making a
+    // decisive "banking is clearly better" situation look like a coin-flip tie.
+    function atFn(n, S){ return S>=CAP ? S : V[n][idx(S)]; }
+    function continueValueFn(n, S){
+      let cont=0;
+      for(const o of DIST[n]){
+        if(o.s===0) continue;
+        const nd = (o.u===n) ? 6 : n-o.u;
+        cont += o.p * atFn(nd, S+o.s);
+      }
+      return cont;
+    }
+    return {
+      STEP, CAP,
+      // Value of being in state (n dice in hand, S points at risk), playing optimally onward.
+      // Beyond CAP, banking is assumed optimal (a safe assumption at stakes this extreme).
+      // Use this to find the BEST ACTION (compare against S) -- not to display "the value of
+      // continuing," which is continueValue() below.
+      at: atFn,
+      continueValue: continueValueFn,
+    };
+  }
+
+  function rollDice(n){
+    const arr=[];
+    for(let i=0;i<n;i++) arr.push(1+(Math.random()*6|0));
+    return arr;
+  }
+
+  function toCounts(diceArr){
+    const c=[0,0,0,0,0,0,0];
+    for(const v of diceArr) c[v]++;
+    return c;
+  }
+
+  return {defaultRules, scoreCounts, decompose, analyzeRoll, enumerate, buildStats, outcomeDist, buildOptimalValues, rollDice, toCounts};
+})();
+
+const FE = FarkleEngine;
+
+function readRules(){
+  return {
+    straight:  document.getElementById('r_straight').checked,
+    straightPts: +document.getElementById('v_straight').value,
+    pairs:     document.getElementById('r_pairs').checked,
+    pairsPts:  +document.getElementById('v_pairs').value,
+    twoTrip:   document.getElementById('r_twotrip').checked,
+    twoTripPts:+document.getElementById('v_twotrip').value,
+    fourPair:  document.getElementById('r_fourpair').checked,
+    fourPairPts:+document.getElementById('v_fourpair').value,
+  };
+}
+
+const DIE_GLYPH = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
+
+let STATS = {};
+let OV = null; // optimal-play value function: OV.at(n,S) -- see FarkleEngine.buildOptimalValues
+let R = readRules();
+
+// ---- turn state ----
+let dice = 6, turnPts = 0, hotsThisTurn = 0, rollsThisTurn = 0;
+let currentCounts = null;   // counts[] of the roll on the table right now (null = no active roll)
+let analysis = null;        // FE.analyzeRoll(currentCounts, dice, R)
+let sel = null;             // selection state for the current roll
+let turnOver = false;
+
+// ---- session state ----
+let session = []; // {turnNum, rolls, pts, farkled, hots}
+let decisionLog = []; // {turnNum, rollNum, dice, turnPtsBefore, rollPts, action, recommend, matched, regret}
+
+function resetTurn(){
+  dice = 6; turnPts = 0; hotsThisTurn = 0; rollsThisTurn = 0;
+  currentCounts = null; analysis = null; sel = null; turnOver = false;
+  document.getElementById('diceRow').innerHTML = '';
+  document.getElementById('pieces').innerHTML = '';
+  document.getElementById('oddsBox').style.display = 'none';
+  document.getElementById('btnRoll').disabled = false;
+  document.getElementById('btnRoll').textContent = '🎲 Roll dice';
+  document.getElementById('btnContinue').disabled = true;
+  document.getElementById('btnBank').disabled = true;
+  document.getElementById('btnNewTurn').style.display = 'none';
+  setBanner('idle', 'Ready to roll.');
+  updateScoreboard();
+}
+
+function setBanner(cls, text){
+  const b = document.getElementById('banner');
+  b.className = 'banner ' + cls;
+  b.textContent = text;
+}
+
+function updateScoreboard(){
+  document.getElementById('sb_turn').textContent = turnPts;
+  document.getElementById('sb_dice').textContent = dice;
+  const banked = session.filter(t=>!t.farkled).reduce((s,t)=>s+t.pts,0);
+  document.getElementById('sb_session').textContent = banked;
+  document.getElementById('sb_turns').textContent = session.length;
+}
+
+function emptySelection(){
+  // ones/fives are Sets of selected slot-indices, not counts -- each loose 1 or 5 die is an
+  // independent toggle. (Used to be a count with "tap the k-th die to select 0..k" behavior;
+  // that's confusing when two dice show the same face, since they're visually identical and
+  // tapping "the second one" would silently also select the first.)
+  return { special:null, combos:new Set(), ones:new Set(), fives:new Set() };
+}
+
+// Grows/shrinks a selection Set to a target size, used by the +/- stepper (which only cares
+// about a count, not which specific slot-index is selected -- they're interchangeable in value).
+function resizeSelSet(set, n){
+  if(set.size < n){
+    for(let i=0; set.size<n; i++){ if(!set.has(i)) set.add(i); }
+  } else {
+    while(set.size > n){ set.delete(set.values().next().value); }
+  }
+}
+
+function selectionPointsDice(){
+  if(sel.special){
+    const sp = analysis.specials.find(s=>s.key===sel.special);
+    return {points: sp.points, dice: 6};
+  }
+  let pts=0, d=0;
+  for(const c of analysis.combos){ if(sel.combos.has(c.key)){ pts+=c.points; d+=c.diceCount; } }
+  pts += sel.ones.size*100; d += sel.ones.size;
+  pts += sel.fives.size*50; d += sel.fives.size;
+  return {points:pts, dice:d};
+}
+
+function rollNow(prefix){
+  const counts = FE.toCounts(FE.rollDice(dice));
+  currentCounts = counts;
+  analysis = FE.analyzeRoll(counts, dice, R);
+  sel = emptySelection();
+  rollsThisTurn++;
+  renderRoll(prefix || '');
+}
+
+function renderRoll(prefix){
+  prefix = prefix || '';
+  const total = FE.scoreCounts(currentCounts, dice, R);
+  renderDice();
+  document.getElementById('btnRoll').disabled = true;
+
+  if(total.points===0){
+    turnOver = true;
+    setBanner('farkle', `${prefix}FARKLE! Lost ${turnPts} points this turn.`);
+    document.getElementById('pieces').innerHTML='';
+    document.getElementById('oddsBox').style.display='none';
+    document.getElementById('btnContinue').disabled = true;
+    document.getElementById('btnBank').disabled = true;
+    document.getElementById('btnNewTurn').style.display = 'inline-block';
+    session.push({turnNum: session.length+1, rolls: rollsThisTurn, pts: 0, farkled: true, hots: hotsThisTurn});
+    renderLog();
+    updateScoreboard();
+    return;
+  }
+
+  setBanner('idle', `${prefix}Roll scores up to ${total.points} pts. Tap dice (or the pieces below) to choose what to keep.`);
+  renderPieces();
+  renderOdds();
+  document.getElementById('btnBank').disabled = false;
+  updateContinueButton();
+}
+
+// Re-render dice + pieces + odds + button state from current sel/analysis.
+// Called after ANY selection change, whether triggered by tapping a die or a piece below.
+function refreshSelectionUI(){
+  renderDice();
+  renderPieces();
+  renderOdds();
+  updateContinueButton();
+}
+
+function hasComboFace(v){
+  return analysis.combos.some(c=>c.face===v);
+}
+
+// Renders the dice themselves as clickable tiles. Dice belonging to a combo
+// (3+ of a kind) toggle that whole combo; loose 1s/5s toggle individually
+// (tapping the k-th one sets the kept-count to k or k+1); non-scoring dice
+// are inert. Tapping any die while a special is selected clears the special.
+function renderDice(){
+  const diceRow = document.getElementById('diceRow');
+  diceRow.innerHTML = '';
+  const faces = [];
+  for(let v=1;v<=6;v++){ for(let i=0;i<currentCounts[v];i++) faces.push(v); }
+  faces.sort((a,b)=>a-b);
+
+  // A special (straight / three pairs / two triplets / 4-of-a-kind+pair) uses ALL 6 dice,
+  // including faces that don't score on their own (a lone 2, 3, 4, or 6). Those dice used
+  // to render as plain gray "dead" tiles, which looked identical to genuinely-worthless
+  // dice and made big specials easy to miss. Now every die gets a green ring (matching the
+  // special piece's border color) whenever a special is available, whether or not that
+  // particular die is also individually selectable.
+  const specialAvailable = analysis.specials.length>0;
+  const ringClass = specialAvailable ? ' special-eligible' : '';
+
+  let oneSlot=0, fiveSlot=0;
+  for(const v of faces){
+    const el = document.createElement('div');
+    el.textContent = DIE_GLYPH[v];
+
+    if(sel.special){
+      el.className = 'die selected selectable' + ringClass;
+      el.onclick = () => { sel.special = null; refreshSelectionUI(); };
+    } else if(hasComboFace(v)){
+      const key = 'combo'+v;
+      const on = sel.combos.has(key);
+      el.className = 'die selectable' + (on ? ' selected' : '') + ringClass;
+      el.onclick = () => {
+        if(on) sel.combos.delete(key); else sel.combos.add(key);
+        refreshSelectionUI();
+      };
+    } else if(v===1){
+      const idx = oneSlot++;
+      const on = sel.ones.has(idx);
+      el.className = 'die selectable' + (on ? ' selected' : '') + ringClass;
+      el.onclick = () => { if(on) sel.ones.delete(idx); else sel.ones.add(idx); refreshSelectionUI(); };
+    } else if(v===5){
+      const idx = fiveSlot++;
+      const on = sel.fives.has(idx);
+      el.className = 'die selectable' + (on ? ' selected' : '') + ringClass;
+      el.onclick = () => { if(on) sel.fives.delete(idx); else sel.fives.add(idx); refreshSelectionUI(); };
+    } else if(specialAvailable){
+      // Doesn't score on its own, but is part of the only special this roll qualifies
+      // for (at most one ever applies) -- tap it to take that special directly.
+      el.className = 'die selectable' + ringClass;
+      el.onclick = () => { sel.special = analysis.specials[0].key; refreshSelectionUI(); };
+    } else {
+      el.className = 'die dead';
+    }
+    diceRow.appendChild(el);
+  }
+}
+
+function renderPieces(){
+  const box = document.getElementById('pieces');
+  box.innerHTML = '';
+
+  for(const sp of analysis.specials){
+    const el = document.createElement('div');
+    el.className = 'piece special' + (sel.special===sp.key ? ' selected' : '');
+    el.innerHTML = `${sp.label} <span class="pts">${sp.points}</span> <span style="color:var(--mut)">(all 6 dice)</span>`;
+    el.onclick = () => { sel.special = (sel.special===sp.key ? null : sp.key); refreshSelectionUI(); };
+    box.appendChild(el);
+  }
+
+  const disabledBySpecial = !!sel.special;
+  for(const c of analysis.combos){
+    const on = sel.combos.has(c.key);
+    const el = document.createElement('div');
+    el.className = 'piece' + (on?' selected':'') + (disabledBySpecial?' dead':'');
+    el.innerHTML = `${c.diceCount}× ${DIE_GLYPH[c.face]} <span class="pts">${c.points}</span>`;
+    el.onclick = () => {
+      if(disabledBySpecial) return;
+      if(on) sel.combos.delete(c.key); else sel.combos.add(c.key);
+      refreshSelectionUI();
+    };
+    box.appendChild(el);
+  }
+
+  if(analysis.looseOnes>0) box.appendChild(stepper('1 (100 each)', sel.ones.size, analysis.looseOnes, disabledBySpecial, n=>{resizeSelSet(sel.ones,n); refreshSelectionUI();}));
+  if(analysis.looseFives>0) box.appendChild(stepper('5 (50 each)', sel.fives.size, analysis.looseFives, disabledBySpecial, n=>{resizeSelSet(sel.fives,n); refreshSelectionUI();}));
+
+  // Only call these dice truly "non-scoring" if there's no special in play -- if there is,
+  // every die (including these) is part of it, just not individually, so the label above
+  // ("(all 6 dice)") already covers them and this note would be misleading.
+  if(analysis.deadCount>0 && analysis.specials.length===0){
+    const el=document.createElement('div');
+    el.className='piece dead';
+    el.style.cursor='default';
+    el.innerHTML = `${analysis.deadCount}× non-scoring — always rerolled`;
+    box.appendChild(el);
+  }
+}
+
+function stepper(label, val, max, disabled, onChange){
+  const el = document.createElement('div');
+  el.className = 'stepper' + (disabled?' dead':'');
+  el.innerHTML = `<span>${label}</span> <button class="sec" ${disabled||val<=0?'disabled':''}>−</button><span class="n">${val}</span><button class="sec" ${disabled||val>=max?'disabled':''}>+</button>`;
+  const [minus, plus] = el.querySelectorAll('button');
+  minus.onclick = ()=> onChange(Math.max(0,val-1));
+  plus.onclick = ()=> onChange(Math.min(max,val+1));
+  return el;
+}
+
+function updateContinueButton(){
+  const {dice:selDice} = selectionPointsDice();
+  document.getElementById('btnContinue').disabled = selDice===0;
+}
+
+// One-roll-lookahead EV, same formula as the advisor on the odds/simulator page:
+// EV(continue) = (banked pts so far)*(1-farkle%) + (avg pts of that roll, unconditional)
+function renderOdds(){
+  const box = document.getElementById('oddsBox');
+  box.style.display = 'block';
+  const {points:selPts, dice:selDice} = selectionPointsDice();
+  const total = FE.scoreCounts(currentCounts, dice, R);          // max takeable if you bank this roll
+  const bankAllD = FE.decompose(currentCounts, dice, R);          // what "bank all scoring dice" would keep
+  const willBeHot = selDice>0 && selDice===dice;
+  const nextDice = willBeHot ? 6 : dice-selDice;
+  const evBankNow = turnPts + total.points;
+
+  let html = `<div class="stat"><span>Bank this roll now</span><span>${total.points} pts (takes every scoring die) → turn total <b>${evBankNow}</b></span></div>`;
+  html += `<div class="stat"><span>Your current selection</span><span>${selPts} pts using ${selDice} ${selDice===1?'die':'dice'}</span></div>`;
+
+  if(selDice>0){
+    const ns = STATS[nextDice];
+    // continueValue(), NOT at() -- at() is the value of playing this state OPTIMALLY, which
+    // once banking is the right call just echoes the bank amount back (correct for deciding
+    // what to do, but wrong to show as "here's what continuing gets you": it would make a
+    // decisive "banking wins by 50+ points" situation display as an exact tie).
+    const evContinueRounded = Math.round(OV.continueValue(nextDice, turnPts+selPts));
+    // Compare the SAME rounded values shown on screen, not hidden sub-point precision --
+    // otherwise a near-tie can display "600 vs 600" while still claiming a winner.
+    const tied = evContinueRounded === evBankNow;
+    const betterToContinue = evContinueRounded > evBankNow;
+    const verdictLabel = tied ? 'essentially tied' : (betterToContinue?'continuing edges it':'banking edges it');
+    const verdictColor = tied ? 'var(--mut)' : (betterToContinue?'var(--good)':'var(--warn)');
+    html += `<div class="stat"><span>${willBeHot?'🔥 Board cleared — next roll is':'Dice left if you reroll'}</span><span>${nextDice}</span></div>`;
+    html += `<div class="stat"><span>Farkle chance on that reroll</span><span>${(ns.farkle*100).toFixed(1)}%</span></div>`;
+    html += `<div class="stat"><span>Optimal-play EV: bank now vs. continue</span>`+
+            `<span>${evBankNow} vs ${evContinueRounded} — `+
+            `<b style="color:${verdictColor}">${verdictLabel}</b></span></div>`;
+  } else {
+    html += `<div class="note" style="margin:6px 0 0">Select at least one scoring piece to see reroll odds, or bank now to take everything.</div>`;
+  }
+
+  if(bankAllD.total>0 && (bankAllD.totalDice!==selDice || bankAllD.total!==selPts)){
+    html += `<div class="note" style="margin-top:8px">For reference, "bank all scoring dice" would keep <b>${bankAllD.total} pts</b> using ${bankAllD.totalDice} ${bankAllD.totalDice===1?'die':'dice'} here (rerolling ${dice-bankAllD.totalDice}).</div>`;
+  }
+  box.innerHTML = html;
+}
+
+function renderLog(){
+  const tbody = document.querySelector('#logTbl tbody');
+  tbody.innerHTML = '';
+  for(const t of session.slice().reverse()){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${t.turnNum}</td><td>${t.rolls}</td>`+
+      `<td style="color:${t.farkled?'var(--bad)':'var(--good)'}">${t.farkled?'FARKLE':t.pts}</td>`+
+      `<td>${t.hots}</td>`;
+    tbody.appendChild(tr);
+  }
+  const n = session.length;
+  if(n===0){
+    document.getElementById('log_avg').textContent='—';
+    document.getElementById('log_fk').textContent='—';
+    document.getElementById('log_hot').textContent='—';
+    return;
+  }
+  const sum = session.reduce((s,t)=>s+t.pts,0);
+  const fk = session.filter(t=>t.farkled).length;
+  const hots = session.reduce((s,t)=>s+t.hots,0);
+  document.getElementById('log_avg').textContent = (sum/n).toFixed(1);
+  document.getElementById('log_fk').textContent = (fk/n*100).toFixed(1)+'%';
+  document.getElementById('log_hot').textContent = hots;
+  updateReference();
+}
+
+function renderDecisionLog(){
+  const tbody = document.querySelector('#decisionTbl tbody');
+  tbody.innerHTML = '';
+  for(const d of decisionLog.slice().reverse()){
+    const tr = document.createElement('tr');
+    const actionColor = d.action==='bank' ? 'var(--warn)' : 'var(--acc)';
+    const matchColor = d.matched ? 'var(--good)' : 'var(--bad)';
+    tr.innerHTML = `<td>${d.turnNum}</td><td>${d.rollNum}</td><td>${d.dice}</td>`+
+      `<td>${d.turnPtsBefore}</td><td>${d.rollPts}</td>`+
+      `<td style="color:${actionColor};text-transform:uppercase">${d.action}</td>`+
+      `<td style="text-transform:uppercase">${d.recommend}</td>`+
+      `<td style="color:${matchColor};font-weight:700">${d.matched?'✓':'✗'}</td>`+
+      `<td>${d.regret>0?'-'+d.regret:'—'}</td>`;
+    tbody.appendChild(tr);
+  }
+  const n = decisionLog.length;
+  if(n===0){
+    document.getElementById('dl_acc').textContent='—';
+    document.getElementById('dl_regret').textContent='—';
+    return;
+  }
+  const matches = decisionLog.filter(d=>d.matched).length;
+  const totalRegret = decisionLog.reduce((s,d)=>s+d.regret,0);
+  document.getElementById('dl_acc').textContent = `${(matches/n*100).toFixed(0)}% (${matches}/${n})`;
+  document.getElementById('dl_regret').textContent = `-${totalRegret} pts total (avg -${(totalRegret/n).toFixed(1)}/decision)`;
+}
+
+// Full session export: rules used, per-turn results, every graded decision, and summary stats --
+// enough to fully review the session elsewhere (e.g. paste into a Claude Code chat for analysis)
+// without needing to replay it.
+function buildExportPayload(){
+  const n = decisionLog.length;
+  const matches = decisionLog.filter(d=>d.matched).length;
+  const totalRegret = decisionLog.reduce((s,d)=>s+d.regret,0);
+  const turnsN = session.length;
+  return {
+    exportedAt: new Date().toISOString(),
+    engineVersion: ENGINE_VERSION,
+    rules: R,
+    sessionSummary: turnsN>0 ? {
+      turnsPlayed: turnsN,
+      avgPtsPerTurn: +(session.reduce((s,t)=>s+t.pts,0)/turnsN).toFixed(1),
+      farkleRate: +(session.filter(t=>t.farkled).length/turnsN*100).toFixed(1),
+      hotDiceTotal: session.reduce((s,t)=>s+t.hots,0),
+      referenceBankAll300: referenceAvg===null ? null : +referenceAvg.toFixed(1),
+    } : null,
+    decisionSummary: n>0 ? {
+      totalDecisions: n,
+      matched: matches,
+      accuracyPct: +(matches/n*100).toFixed(1),
+      totalRegret,
+      avgRegret: +(totalRegret/n).toFixed(1),
+    } : null,
+    turns: session,
+    decisions: decisionLog,
+  };
+}
+
+function showExportStatus(msg){
+  const el = document.getElementById('exportStatus');
+  el.textContent = msg;
+  setTimeout(()=>{ if(el.textContent===msg) el.textContent=''; }, 3000);
+}
+
+async function copyLogToClipboard(){
+  const text = JSON.stringify(buildExportPayload(), null, 2);
+  try{
+    await navigator.clipboard.writeText(text);
+    showExportStatus('✓ Copied to clipboard');
+  }catch(e){
+    // Fallback for contexts where the Clipboard API is unavailable/blocked
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok=false;
+    try{ ok = document.execCommand('copy'); }catch(e2){}
+    document.body.removeChild(ta);
+    showExportStatus(ok ? '✓ Copied to clipboard' : '✗ Clipboard blocked — try Download instead');
+  }
+}
+
+function downloadLogFile(){
+  const text = JSON.stringify(buildExportPayload(), null, 2);
+  const blob = new Blob([text], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+  a.href = url;
+  a.download = `farkle-decision-log-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showExportStatus('✓ Downloaded');
+}
+
+// Quick 5,000-turn reference sim: simplest policy (bank all scoring dice, stop at 300).
+// Cached per rules-set so it doesn't re-run on every turn.
+let referenceAvg = null;
+function computeReference(){
+  const N=5000;
+  let sum=0;
+  for(let i=0;i<N;i++){
+    let d=6, turn=0;
+    for(;;){
+      const c = FE.toCounts(FE.rollDice(d));
+      const dec = FE.decompose(c, d, R);
+      if(dec.total===0){ turn=0; break; }
+      turn += dec.total;
+      d -= dec.totalDice;
+      if(d===0) d=6;
+      if(turn>=300) break;
+    }
+    sum+=turn;
+  }
+  return sum/N;
+}
+function updateReference(){
+  if(referenceAvg===null) referenceAvg = computeReference();
+  document.getElementById('log_ref').textContent = referenceAvg.toFixed(1)+' pts/turn';
+}
+
+document.getElementById('btnRoll').onclick = ()=>{
+  if(turnOver) return;
+  rollNow();
+};
+
+// Grades a bank-or-reroll decision at the moment it's made, using the "take every
+// scoring die, then reroll the rest" alternative as the standard comparison point
+// (regardless of which specific dice you'd actually chosen to keep if continuing) --
+// this answers the literal bank-vs-reroll question, not the finer "which dice to
+// keep" question. Uses OV.continueValue() -- the full optimal-play value of actually
+// rolling again, not just one roll and not clamped to the bank amount when banking is
+// better -- so this properly credits the (usually large) value of continuing to
+// reroll leftover dice after a partial score, not just after true hot dice, while
+// still showing an honest (non-tied) gap whenever banking is clearly the smarter call.
+function gradeDecision(action){
+  const total = FE.scoreCounts(currentCounts, dice, R);
+  const bankAllD = FE.decompose(currentCounts, dice, R);
+  const nextDice = (bankAllD.totalDice===dice) ? 6 : dice-bankAllD.totalDice;
+  const stakeAfter = turnPts + total.points;
+  // Round before comparing, not after -- otherwise a razor-thin, essentially-tied gap can
+  // still declare a "wrong" call worth 0 regret, which looks like a contradiction.
+  const evBank = Math.round(stakeAfter);
+  const evReroll = Math.round(OV.continueValue(nextDice, stakeAfter));
+  const tied = evBank === evReroll;
+  const recommend = tied ? 'tied' : (evReroll > evBank ? 'reroll' : 'bank');
+  const matched = tied ? true : (action === recommend);
+  const regret = matched ? 0 : Math.abs(evReroll-evBank);
+  decisionLog.push({
+    turnNum: session.length+1, rollNum: rollsThisTurn, dice, nextDice,
+    turnPtsBefore: turnPts, rollPts: total.points, evBank, evReroll,
+    action, recommend, matched, regret,
+  });
+  renderDecisionLog();
+}
+
+document.getElementById('btnContinue').onclick = ()=>{
+  const {points:selPts, dice:selDice} = selectionPointsDice();
+  if(selDice===0) return;
+  gradeDecision('reroll');
+  turnPts += selPts;
+  const wasHot = selDice===dice;
+  dice = wasHot ? 6 : dice-selDice;
+  if(wasHot) hotsThisTurn++;
+  document.getElementById('btnContinue').disabled=true;
+  document.getElementById('btnBank').disabled=true;
+  updateScoreboard();
+  rollNow(wasHot ? `🔥 Hot dice! ${turnPts} pts banked so far — ` : '');
+};
+
+document.getElementById('btnBank').onclick = ()=>{
+  gradeDecision('bank');
+  const total = FE.scoreCounts(currentCounts, dice, R);   // banking always takes every scoring die
+  turnPts += total.points;
+  turnOver = true;
+  session.push({turnNum: session.length+1, rolls: rollsThisTurn, pts: turnPts, farkled:false, hots:hotsThisTurn});
+  setBanner('idle', `Banked ${turnPts} points this turn!`);
+  document.getElementById('pieces').innerHTML='';
+  document.getElementById('oddsBox').style.display='none';
+  document.getElementById('btnRoll').disabled=true;
+  document.getElementById('btnContinue').disabled=true;
+  document.getElementById('btnBank').disabled=true;
+  document.getElementById('btnNewTurn').style.display='inline-block';
+  renderLog();
+  updateScoreboard();
+};
+
+document.getElementById('btnNewTurn').onclick = ()=> resetTurn();
+
+document.getElementById('btnClearLog').onclick = ()=>{ decisionLog=[]; renderDecisionLog(); };
+document.getElementById('btnCopyLog').onclick = copyLogToClipboard;
+document.getElementById('btnDownloadLog').onclick = downloadLogFile;
+
+['r_straight','v_straight','r_pairs','v_pairs','r_twotrip','v_twotrip','r_fourpair','v_fourpair']
+  .forEach(id=>document.getElementById(id).addEventListener('input', ()=>{
+    R=readRules(); STATS=FE.buildStats(R); OV=FE.buildOptimalValues(R); referenceAvg=null; resetTurn();
+  }));
+
+R = readRules();
+STATS = FE.buildStats(R);
+OV = FE.buildOptimalValues(R);
+resetTurn();
+</script>
+</body>
+</html>
