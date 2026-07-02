@@ -90,6 +90,7 @@
   .toggles label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:13.5px}
   .toggles input[type=checkbox]{width:auto}
   details summary{cursor:pointer;color:var(--acc);margin-bottom:8px}
+  details.panel>summary{font-size:17px;font-weight:700;margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -137,17 +138,21 @@
         <button id="btnBank" class="good" disabled>🏦 Bank turn — lock in your points</button>
       </div>
     </div>
-    <p class="note" id="ruleNote">Tap dice (or the equivalent pieces below them) to choose what you'd keep,
-       then either reroll the rest or bank the turn. Matching dice (three-of-a-kind and up, or a special like a
-       straight) toggle together as one group; single 1s and 5s toggle individually — tap a die to select up
-       through it, tap it again to release. Banking always takes every scoring die on that roll (you can't leave
-       points on the table when you stop) — your selection only matters for what you carry into the next roll.
-       Only the buttons relevant to the moment are shown — Roll before/between turns, Reroll and Bank (kept apart
-       on purpose) once dice are on the table — so there's nothing irrelevant to mis-tap.</p>
+    <details style="margin-top:12px">
+      <summary>How this works</summary>
+      <p class="note" id="ruleNote" style="margin-top:8px">Tap dice (or the equivalent pieces below them) to
+         choose what you'd keep, then either reroll the rest or bank the turn. Matching dice (three-of-a-kind
+         and up, or a special like a straight) toggle together as one group; single 1s and 5s toggle
+         individually — tap a die to select up through it, tap it again to release. Banking always takes every
+         scoring die on that roll (you can't leave points on the table when you stop) — your selection only
+         matters for what you carry into the next roll. Only the buttons relevant to the moment are shown —
+         Roll before/between turns, Reroll and Bank (kept apart on purpose) once dice are on the table — so
+         there's nothing irrelevant to mis-tap.</p>
+    </details>
   </div>
 
-  <div class="panel">
-    <h2>Session log</h2>
+  <details class="panel" open>
+    <summary>Session log</summary>
     <div class="row" style="margin-bottom:10px">
       <div class="stat"><span>Your avg pts/turn</span><span id="log_avg">—</span></div>
       <div class="stat"><span>Your farkle rate</span><span id="log_fk">—</span></div>
@@ -158,19 +163,22 @@
     <p class="note">"Reference" runs a quick 5,000-turn simulation of the simplest strategy (bank everything
        that scores, stop once turn points reach 300) under the current rules, so you can see whether your
        live choices are beating that baseline.</p>
-  </div>
+  </details>
 
   <div class="panel">
     <h2>Decision log</h2>
-    <p class="note" style="margin-top:0">Every time you bank or reroll, this logs the decision and grades it
-       against whichever choice has the higher expected value — computed via a full optimal-play solve, not
-       just a look at the roll in front of you. That matters: most rolls leave <i>some</i> dice unscored (e.g. a
-       4-of-a-kind with one die left over) without fully clearing the board, and real optimal play almost always
-       keeps rolling those leftover dice too — this grading correctly credits that whole chain of further
-       decisions, not just the immediate roll. Grading happens at the moment you decide, using the odds, not the
-       outcome — so a "wrong" call that happens to pay off isn't secretly right, and a "right" call that still
-       farkles isn't a mistake. It grades the plain bank-vs-reroll-everything question, regardless of which
-       specific dice you'd have chosen to keep if you did reroll.</p>
+    <details style="margin-bottom:10px">
+      <summary>What this grades</summary>
+      <p class="note" style="margin-top:8px">Every time you bank or reroll, this logs the decision and grades
+         it against whichever choice has the higher expected value — computed via a full optimal-play solve,
+         not just a look at the roll in front of you. That matters: most rolls leave <i>some</i> dice unscored
+         (e.g. a 4-of-a-kind with one die left over) without fully clearing the board, and real optimal play
+         almost always keeps rolling those leftover dice too — this grading correctly credits that whole chain
+         of further decisions, not just the immediate roll. Grading happens at the moment you decide, using the
+         odds, not the outcome — so a "wrong" call that happens to pay off isn't secretly right, and a "right"
+         call that still farkles isn't a mistake. It grades the plain bank-vs-reroll-everything question,
+         regardless of which specific dice you'd have chosen to keep if you did reroll.</p>
+    </details>
     <div class="row" style="margin-bottom:10px">
       <div class="stat"><span>Decisions matching the EV call</span><span id="dl_acc">—</span></div>
       <div class="stat"><span>Total / avg regret</span><span id="dl_regret">—</span></div>
