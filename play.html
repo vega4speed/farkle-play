@@ -28,6 +28,18 @@
   button.bad{background:var(--bad);color:#2a0a0a}
   button.good{background:var(--good);color:#062015}
 
+  /* Bank is deliberately its own zone, not just another button in a row: it's the one
+     irreversible "stop, lock in points" action, and it used to sit shoulder-to-shoulder
+     with Reroll (the "keep going" action) at the same size -- an easy fat-finger swap on
+     a phone, especially mid-excitement on a big turn. Roll only matters at the very start
+     of a turn (it disables itself after the first roll), so it doesn't need this same
+     separation -- only Reroll vs. Bank are ever live at the same time. */
+  .decisionZone{display:flex;flex-direction:column;gap:18px;margin-top:16px}
+  .pushRow{display:flex;gap:14px;flex-wrap:wrap}
+  .pushRow>*{flex:1;min-width:140px}
+  .bankRow{border-top:2px dashed var(--line);padding-top:18px}
+  .bankRow button{width:100%;padding:20px;font-size:18px;letter-spacing:.2px}
+
   .scoreboard{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:4px}
   .sb-item{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
   .sb-item .lbl{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
@@ -115,17 +127,23 @@
 
     <div id="oddsBox" class="hint" style="display:none"></div>
 
-    <div class="row" style="margin-top:16px">
-      <button id="btnRoll">🎲 Roll dice</button>
-      <button id="btnContinue" class="sec" disabled>↻ Reroll remaining (keep selection)</button>
-      <button id="btnBank" class="good" disabled>🏦 Bank turn</button>
-      <button id="btnNewTurn" class="sec" style="display:none">Start new turn</button>
+    <div class="decisionZone">
+      <div class="pushRow">
+        <button id="btnRoll">🎲 Roll dice</button>
+        <button id="btnContinue" class="sec" disabled>↻ Reroll remaining (keep selection)</button>
+      </div>
+      <div class="bankRow">
+        <button id="btnBank" class="good" disabled>🏦 Bank turn — lock in your points</button>
+      </div>
     </div>
+    <button id="btnNewTurn" class="sec" style="display:none;width:100%;padding:14px;margin-top:14px">Start new turn</button>
     <p class="note" id="ruleNote">Tap dice (or the equivalent pieces below them) to choose what you'd keep,
        then either reroll the rest or bank the turn. Matching dice (three-of-a-kind and up, or a special like a
        straight) toggle together as one group; single 1s and 5s toggle individually — tap a die to select up
        through it, tap it again to release. Banking always takes every scoring die on that roll (you can't leave
-       points on the table when you stop) — your selection only matters for what you carry into the next roll.</p>
+       points on the table when you stop) — your selection only matters for what you carry into the next roll.
+       <b>Bank</b> is set apart below on purpose, with its own big button, so a quick tap can't mix it up with
+       Reroll.</p>
   </div>
 
   <div class="panel">
