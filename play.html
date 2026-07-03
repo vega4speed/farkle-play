@@ -938,30 +938,65 @@ document.getElementById('btnRoll').onclick = ()=>{
   rollNow();
 };
 
-// Grades a bank-or-reroll decision at the moment it's made, using the "take every
-// scoring die, then reroll the rest" alternative as the standard comparison point
-// (regardless of which specific dice you'd actually chosen to keep if continuing) --
-// this answers the literal bank-vs-reroll question, not the finer "which dice to
-// keep" question. Uses OV.continueValue() -- the full optimal-play value of actually
-// rolling again, not just one roll and not clamped to the bank amount when banking is
-// better -- so this properly credits the (usually large) value of continuing to
-// reroll leftover dice after a partial score, not just after true hot dice, while
-// still showing an honest (non-tied) gap whenever banking is clearly the smarter call.
+// Every real, physically-selectable way to keep dice from this roll: each special
+// (whole-roll, all-or-nothing), each subset of the combo pieces (each all-or-nothing),
+// crossed with how many of the loose 1s/5s you take (0..count each). Small search space
+// (loose 1s/5s cap at 3/2 before they fold into a combo, combos are rare and few), so
+// enumerating it in full is cheap.
+function enumerateKeepOptions(counts, n, R){
+  const a = FE.analyzeRoll(counts, n, R);
+  const opts = [];
+  for(const sp of a.specials) opts.push({pts: sp.points, diceUsed: 6});
+  const combos = a.combos, m = combos.length;
+  for(let mask=0; mask<(1<<m); mask++){
+    let comboPts=0, comboDice=0;
+    for(let i=0;i<m;i++) if(mask & (1<<i)){ comboPts+=combos[i].points; comboDice+=combos[i].diceCount; }
+    for(let ones=0; ones<=a.looseOnes; ones++){
+      for(let fives=0; fives<=a.looseFives; fives++){
+        const diceUsed = comboDice+ones+fives;
+        if(diceUsed>0) opts.push({pts: comboPts+ones*100+fives*50, diceUsed});
+      }
+    }
+  }
+  return opts;
+}
+
+// Best achievable "continue" value from this roll, searching every real keep-then-reroll
+// option -- not just "take every scoring die" -- since a smaller keep (lower stake, more
+// dice back in play) sometimes beats taking everything and rerolling only the leftover
+// dead dice. Uses OV.continueValue() -- the full optimal-play value of actually rolling
+// again, not just one roll and not clamped to the bank amount when banking is better --
+// so this properly credits the (usually large) value of continuing to reroll leftover
+// dice after a partial score, not just after true hot dice.
+function bestContinueChoice(counts, n, R, base){
+  let best = null;
+  for(const o of enumerateKeepOptions(counts, n, R)){
+    const nd = (o.diceUsed===n) ? 6 : n-o.diceUsed;
+    const ev = OV.continueValue(nd, base+o.pts);
+    if(!best || ev>best.ev) best = {ev, nextDice: nd, pts: o.pts};
+  }
+  return best;
+}
+
+// Grades a bank-or-reroll decision at the moment it's made, comparing banking now
+// against the BEST achievable continue option from this roll (searched over every real
+// keep-then-reroll choice, not just "take every scoring die") -- this matches what the
+// live "Optimal-play EV" box shows for whatever you actually select, instead of a fixed
+// hypothetical that can flag a genuinely-better smaller keep as a mistake.
 function gradeDecision(action){
   const total = FE.scoreCounts(currentCounts, dice, R);
-  const bankAllD = FE.decompose(currentCounts, dice, R);
-  const nextDice = (bankAllD.totalDice===dice) ? 6 : dice-bankAllD.totalDice;
   const stakeAfter = turnPts + total.points;
+  const best = bestContinueChoice(currentCounts, dice, R, turnPts);
   // Round before comparing, not after -- otherwise a razor-thin, essentially-tied gap can
   // still declare a "wrong" call worth 0 regret, which looks like a contradiction.
   const evBank = Math.round(stakeAfter);
-  const evReroll = Math.round(OV.continueValue(nextDice, stakeAfter));
+  const evReroll = Math.round(best.ev);
   const tied = evBank === evReroll;
   const recommend = tied ? 'tied' : (evReroll > evBank ? 'reroll' : 'bank');
   const matched = tied ? true : (action === recommend);
   const regret = matched ? 0 : Math.abs(evReroll-evBank);
   decisionLog.push({
-    turnNum: session.length+1, rollNum: rollsThisTurn, dice, nextDice,
+    turnNum: session.length+1, rollNum: rollsThisTurn, dice, nextDice: best.nextDice,
     turnPtsBefore: turnPts, rollPts: total.points, evBank, evReroll,
     action, recommend, matched, regret,
   });
